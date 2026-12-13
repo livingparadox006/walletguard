@@ -12,7 +12,7 @@ services:
         value: "0.0.0.0"
       - key: WALLETGUARD_NETWORK
         value: "regtest"
-      # Must equal the final service hostname (e.g. walletguard.onrender.com).
+      # Must equal the final service hostname.
       # Update it if Render assigns a different subdomain.
       - key: WALLETGUARD_ALLOWED_HOSTS
-        value: "walletguard.onrender.com"
+        value: "walletguard-sv8h.onrender.com"
