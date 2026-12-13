@@ -1,0 +1,32 @@
+{
+  "tx": {
+    "version": 2,
+    "locktime": 0,
+    "is_segwit": true,
+    "inputs": [{"txid": "cccc", "vout": 0, "script_sig": "", "sequence": 4294967294, "witness": []}],
+    "outputs": [
+      {"index": 0, "value": 100000, "script_pubkey": "00143333333333333333333333333333333333333333", "script_type": "p2wpkh", "address": "tb1qencoded0000000000000000000000000000", "is_change": false}
+    ]
+  },
+  "context": {
+    "balance_sats": 1000000,
+    "allowlist": ["tb1qencoded0000000000000000000000000000"],
+    "recent_tx_recipients": [],
+    "address_history": [],
+    "wallet_addresses": [],
+    "change_addresses": [],
+    "paste_address": "tb1qpasted000000000000000000000000000000",
+    "displayed_address": "tb1qdisplayed000000000000000000000000000",
+    "encoded_address": "tb1qencoded0000000000000000000000000000",
+    "signing_nonce": "valid",
+    "nonce_valid": true,
+    "tab_visible": true,
+    "last_interaction_time": 9999999999,
+    "host_checks": {},
+    "fee_median_sat_vb": 10,
+    "fee_history": [8,9,10,11],
+    "feerate_sat_vb": 10,
+    "fee_sats": 1000,
+    "now": 10000000000
+  }
+}

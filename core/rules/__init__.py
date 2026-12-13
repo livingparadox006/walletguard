@@ -1,0 +1,19 @@
+"""Import all rules to register them."""
+from core.rules import rule_large_outflow  # noqa: F401
+from core.rules import rule_opaque_payload  # noqa: F401
+from core.rules import rule_unknown_counterparty  # noqa: F401
+from core.rules import rule_recipient_mismatch  # noqa: F401
+from core.rules import rule_foreign_change  # noqa: F401
+from core.rules import rule_risky_sighash  # noqa: F401
+from core.rules import rule_fee_spike  # noqa: F401
+from core.rules import rule_nonstandard_script  # noqa: F401
+from core.rules import rule_dust_output  # noqa: F401
+from core.rules import rule_address_reuse  # noqa: F401
+from core.rules import rule_signing_velocity  # noqa: F401
+from core.rules import rule_out_of_band_signing  # noqa: F401
+from core.rules import rule_debugger  # noqa: F401
+from core.rules import rule_library_injection  # noqa: F401
+from core.rules import rule_app_tamper  # noqa: F401
+from core.rules import rule_config_tamper  # noqa: F401
+from core.rules import rule_absent_human  # noqa: F401
+from core.rules import rule_replaceable  # noqa: F401

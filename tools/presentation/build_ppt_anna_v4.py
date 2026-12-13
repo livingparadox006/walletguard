@@ -1,0 +1,647 @@
+#!/usr/bin/env python3
+"""
+Build a clean, PowerPoint-compatible PPTX for WalletGuard — Anna University Hackathon.
+With morph transitions and embedded images.
+"""
+from pptx import Presentation
+from pptx.util import Inches, Pt, Emu
+from pptx.dml.color import RGBColor
+from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
+from pptx.enum.shapes import MSO_SHAPE
+import zipfile, shutil, os, re
+from xml.etree import ElementTree as ET
+
+# ── Brand palette ───────────────────────────────────────────────────────────
+DARK_BG   = RGBColor(0x0B, 0x0F, 0x1C)
+PANEL_BG  = RGBColor(0x16, 0x21, 0x36)
+ACCENT    = RGBColor(0x7C, 0x3A, 0xED)
+ACCENT2   = RGBColor(0xEC, 0x48, 0x99)
+GREEN     = RGBColor(0x4A, 0xDE, 0x80)
+RED       = RGBColor(0xF8, 0x71, 0x71)
+AMBER     = RGBColor(0xF5, 0x9E, 0x0B)
+WHITE     = RGBColor(0xFF, 0xFF, 0xFF)
+TEXT_MUT  = RGBColor(0x94, 0xA3, 0xB8)
+GLASS     = RGBColor(0x1F, 0x2A, 0x44)
+
+ASSETS = "/home/living_paradox/walletguard/assets"
+
+prs = Presentation()
+prs.slide_width  = Inches(13.333)
+prs.slide_height = Inches(7.5)
+SW, SH = prs.slide_width, prs.slide_height
+BLANK = prs.slide_layouts[6]
+
+def add_slide():
+    return prs.slides.add_slide(BLANK)
+
+def rect(slide, x, y, w, h, fill, round_=False, line=None):
+    shp_type = MSO_SHAPE.ROUNDED_RECTANGLE if round_ else MSO_SHAPE.RECTANGLE
+    shp = slide.shapes.add_shape(shp_type, x, y, w, h)
+    shp.fill.solid(); shp.fill.fore_color.rgb = fill
+    if line is None:
+        shp.line.fill.background()
+    else:
+        shp.line.color.rgb = line; shp.line.width = Pt(1)
+    shp.shadow.inherit = False
+    return shp
+
+def pic(slide, path, x, y, w=None, h=None):
+    kwargs = {}
+    if w: kwargs['width'] = w
+    if h: kwargs['height'] = h
+    return slide.shapes.add_picture(path, x, y, **kwargs)
+
+def text(slide, x, y, w, h, runs, size=16, color=WHITE, bold=False,
+         align=PP_ALIGN.LEFT, font="Segoe UI", anchor=MSO_ANCHOR.TOP,
+         line_spacing=1.0, space_after=0):
+    tb = slide.shapes.add_textbox(x, y, w, h)
+    tf = tb.text_frame; tf.word_wrap = True
+    tf.vertical_anchor = anchor
+    tf.margin_left = tf.margin_right = Inches(0.05)
+    tf.margin_top = tf.margin_bottom = Inches(0.02)
+    if isinstance(runs, str):
+        runs = [(runs, {})]
+    first = True
+    for content, opts in runs:
+        p = tf.paragraphs[0] if first else tf.add_paragraph()
+        first = False
+        p.alignment = opts.get("align", align)
+        p.line_spacing = opts.get("line_spacing", line_spacing)
+        if space_after: p.space_after = Pt(space_after)
+        run = p.add_run(); run.text = content
+        f = run.font
+        f.size = Pt(opts.get("size", size)); f.bold = opts.get("bold", bold)
+        f.italic = opts.get("italic", False)
+        f.color.rgb = opts.get("color", color); f.name = opts.get("font", font)
+    return tb
+
+def bullet(slide, x, y, w, h, items, size=14, color=WHITE, bullet_color=ACCENT,
+           gap=10, font="Segoe UI", line_spacing=1.08):
+    tb = slide.shapes.add_textbox(x, y, w, h)
+    tf = tb.text_frame; tf.word_wrap = True
+    tf.margin_left = Inches(0.05)
+    first = True
+    for item in items:
+        p = tf.paragraphs[0] if first else tf.add_paragraph()
+        first = False
+        p.space_after = Pt(gap); p.line_spacing = line_spacing
+        r0 = p.add_run(); r0.text = "▸  "
+        r0.font.size = Pt(size); r0.font.color.rgb = bullet_color
+        r0.font.bold = True; r0.font.name = font
+        if isinstance(item, tuple):
+            lead, rest = item
+            r1 = p.add_run(); r1.text = lead
+            r1.font.size = Pt(size); r1.font.bold = True
+            r1.font.color.rgb = WHITE; r1.font.name = font
+            r2 = p.add_run(); r2.text = rest
+            r2.font.size = Pt(size); r2.font.color.rgb = color; r2.font.name = font
+        else:
+            r1 = p.add_run(); r1.text = item
+            r1.font.size = Pt(size); r1.font.color.rgb = color; r1.font.name = font
+    return tb
+
+def header(slide, kicker, title, subtitle=None, page_tag=None):
+    rect(slide, 0, 0, SW, Inches(0.16), ACCENT)
+    text(slide, Inches(0.7), Inches(0.42), Inches(11), Inches(0.4),
+         kicker.upper(), size=12.5, color=ACCENT2, bold=True)
+    text(slide, Inches(0.7), Inches(0.8), Inches(12), Inches(0.85),
+         title, size=27, color=WHITE, bold=True)
+    if subtitle:
+        text(slide, Inches(0.7), Inches(1.55), Inches(12), Inches(0.42),
+             subtitle, size=14.5, color=TEXT_MUT)
+    if page_tag:
+        text(slide, SW - Inches(3.2), Inches(0.5), Inches(2.6), Inches(0.4),
+             page_tag, size=11, color=TEXT_MUT, align=PP_ALIGN.RIGHT)
+
+def footer(slide, page_num, event="ANNA UNIVERSITY HACKATHON 2026"):
+    rect(slide, 0, SH - Inches(0.32), SW, Inches(0.32), PANEL_BG)
+    text(slide, Inches(0.7), SH - Inches(0.30), Inches(8), Inches(0.28),
+         event, size=9.5, color=TEXT_MUT)
+    text(slide, SW - Inches(1.4), SH - Inches(0.30), Inches(0.8), Inches(0.28),
+         str(page_num), size=9.5, color=TEXT_MUT, align=PP_ALIGN.RIGHT)
+
+def chip(slide, x, y, w, h, label, fill, text_color=WHITE, size=10.5):
+    c = rect(slide, x, y, w, h, fill, round_=True)
+    tf = c.text_frame; tf.word_wrap = False
+    tf.margin_left = tf.margin_right = Inches(0.06)
+    tf.margin_top = tf.margin_bottom = Inches(0.01)
+    p = tf.paragraphs[0]; p.alignment = PP_ALIGN.CENTER
+    r = p.add_run(); r.text = label
+    r.font.size = Pt(size); r.font.bold = True
+    r.font.color.rgb = text_color; r.font.name = "Segoe UI"
+    return c
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 1 — TITLE
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+# Background image
+pic(s, f"{ASSETS}/bg.png", 0, 0, w=SW, h=SH)
+rect(s, Inches(0), Inches(0), SW, Inches(0.16), ACCENT)
+
+pic(s, f"{ASSETS}/logo.png", Inches(4.67), Inches(0.5), w=Inches(4), h=Inches(4))
+
+text(s, Inches(0.9), Inches(4.9), Inches(11.5), Inches(0.4),
+     "ANNA UNIVERSITY  •  HACKATHON 2026  •  PROJECT PRESENTATION",
+     size=13, color=ACCENT2, bold=True)
+
+text(s, Inches(0.9), Inches(5.5), Inches(11.5), Inches(1.0),
+     "WalletGuard", size=48, color=WHITE, bold=True)
+
+text(s, Inches(0.9), Inches(6.3), Inches(11.5), Inches(0.5),
+     [("A Local-First, Deterministic Bitcoin Transaction Guard", {"size": 18, "color": WHITE, "bold": True})])
+
+text(s, Inches(0.9), Inches(6.9), Inches(11.5), Inches(0.4),
+     "18 deterministic rules • 24-hour panic lock • Live attack simulator • Hash-chained audit",
+     size=12, color=TEXT_MUT)
+
+footer(s, 1)
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 2 — PROBLEM STATEMENT
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+header(s, "Problem Statement", "Bitcoin Transactions Are Final — One Mistake = Total Loss",
+       "Real-world problem with measurable impact", "02 • PROBLEM")
+
+pic(s, f"{ASSETS}/alert.png", Inches(0.7), Inches(2.1), w=Inches(1.5), h=Inches(1.5))
+
+text(s, Inches(0.7), Inches(2.05), Inches(6.2), Inches(0.4),
+     "KEY PROBLEMS", size=13, color=ACCENT2, bold=True)
+probs = [
+    ("Irreversible by design", "Bitcoin has no chargeback or 'undo'. A wrong address or compromised key drains the wallet forever.", RED),
+    ("No pre-sign safety net", "Wallets sign whatever the user requests — no rules, no simulation, no guard before broadcast.", RED),
+    ("Silent supply-chain attacks", "Clipboard swaps, debugger attach, library injection, rapid signing — malware hijacks signing undetected.", RED),
+    ("No audit trail", "Few wallets keep a tamper-evident log of what was signed and why — disputes are unresolvable.", RED),
+]
+y = 2.55
+for title, desc, colr in probs:
+    rect(s, Inches(0.7), Inches(y), Inches(5.95), Inches(1.05), PANEL_BG, round_=True)
+    rect(s, Inches(0.7), Inches(y), Inches(0.08), Inches(1.05), colr)
+    text(s, Inches(0.95), Inches(y + 0.1), Inches(5.5), Inches(0.35),
+         title, size=13.5, color=WHITE, bold=True)
+    text(s, Inches(0.95), Inches(y + 0.45), Inches(5.5), Inches(0.5),
+         desc, size=11, color=TEXT_MUT, line_spacing=1.0)
+    y += 1.18
+
+rect(s, Inches(6.95), Inches(2.05), Inches(5.68), Inches(4.6), PANEL_BG, round_=True)
+pic(s, f"{ASSETS}/success.png", Inches(7.3), Inches(2.3), w=Inches(1.2), h=Inches(1.2))
+text(s, Inches(8.8), Inches(2.35), Inches(3.5), Inches(0.4),
+     "THE COST OF GETTING IT WRONG", size=12.5, color=ACCENT2, bold=True)
+text(s, Inches(7.3), Inches(2.9), Inches(5.0), Inches(1.3),
+     [("$0", {"size": 48, "color": WHITE, "bold": True}),
+      (" recovered", {"size": 18, "color": TEXT_MUT})])
+text(s, Inches(7.3), Inches(4.25), Inches(5.0), Inches(0.5),
+     "of stolen or misdirected Bitcoin is ever recovered — transactions are final by design.",
+     size=12, color=TEXT_MUT, line_spacing=1.05)
+text(s, Inches(7.3), Inches(4.9), Inches(5.0), Inches(1.6),
+     [("WalletGuard prevents the mistake ", {"size": 12.5, "color": WHITE}),
+      ("before it happens", {"size": 12.5, "color": GREEN, "bold": True}),
+      (" — at the sole signing choke point.", {"size": 12.5, "color": WHITE})],
+     line_spacing=1.08)
+
+footer(s, 2)
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 3 — EXISTING SOLUTIONS & GAP
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+header(s, "Existing Solutions & Gap", "Why Current Tools Fall Short",
+       "Innovation weight: show what's missing and how we fill it", "03 • GAP")
+
+pic(s, f"{ASSETS}/warning.png", Inches(0.7), Inches(2.05), w=Inches(1.5), h=Inches(1.5))
+
+rows = [
+    ("Solution", "Detects Fraud?", "Pre-Sign Guard?", "Audit Trail?", "Works Offline?", "AI Decides?"),
+    ("ML Fraud Detectors", "Probabilistic", "No", "No", "No", "Yes (black box)"),
+    ("Testnet Wallet Builders", "No", "No", "No", "No", "No"),
+    ("Hardware Wallets", "Partial", "Manual only", "Limited", "Yes", "No"),
+    ("WalletGuard", "Deterministic (18 rules)", "Yes (sole choke point)", "Yes (hash-chained)", "Yes (mock chain)", "No (AI only explains)"),
+]
+col_x = [Inches(0.7), Inches(3.6), Inches(5.9), Inches(8.0), Inches(10.1), Inches(11.9)]
+col_w = [2.85, 2.25, 2.05, 2.05, 1.75, 1.55]
+y = 2.05
+for ri, row in enumerate(rows):
+    row_h = Inches(0.5) if ri == 0 else Inches(0.78)
+    fill = PANEL_BG if ri % 2 == 0 else GLASS
+    if ri == 0:
+        fill = ACCENT
+    for ci, cell in enumerate(row):
+        rect(s, col_x[ci], Inches(y), col_w[ci], row_h, fill)
+        align = PP_ALIGN.CENTER if ri == 0 else PP_ALIGN.LEFT
+        color = WHITE if ri == 0 else (GREEN if ri == 4 and ci > 0 else WHITE)
+        bold = ri == 0 or (ri == 4 and ci == 0)
+        text(s, col_x[ci] + Inches(0.1), Inches(y) + Inches(0.06),
+             col_w[ci] - Inches(0.2), row_h - Inches(0.12),
+             cell, size=10.5 if ri == 0 else 11, color=color,
+             bold=bold, align=align)
+    y += row_h + Inches(0.06)
+
+text(s, Inches(0.7), Inches(y + 0.1), Inches(11.9), Inches(0.5),
+     [("Our differentiator: ", {"bold": True, "color": GREEN}),
+      ("deterministic, explainable, offline-first pre-sign guard — not a black-box ML model.", {"color": WHITE})],
+     size=13)
+
+footer(s, 3)
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 4 — PROPOSED SOLUTION
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+header(s, "Proposed Solution", "WalletGuard: A Transaction Guard Before the Signature",
+       "Clarity of idea, novelty, and technical soundness", "04 • SOLUTION")
+
+pic(s, f"{ASSETS}/logo.png", Inches(0.7), Inches(2.1), w=Inches(1.8), h=Inches(1.8))
+
+pillars = [
+    ("DETERMINISTIC RULES", "18 hard-coded rules (WG-001…WG-018). Verdict = max severity. No ML black box — fully explainable and auditable.", GREEN),
+    ("24-HOUR PANIC LOCK", "Lockdown freezes all signing for 24 hours. Early clearance needs recovery code + reason + cool-down. Unbypassable.", RED),
+    ("HASH-CHAINED AUDIT", "Every verdict, finding, and signature immutably logged. Tamper-evident chain — verify anytime.", ACCENT),
+    ("AI EXPLAINS, RULES DECIDE", "AI commentary in plain language — but zero authority over verdicts. Deterministic rules have final say.", AMBER),
+]
+pos = [(2.9, 2.1), (6.7, 2.1), (2.9, 4.45), (6.7, 4.45)]
+for (title, desc, colr), (x, yy) in zip(pillars, pos):
+    rect(s, Inches(x), Inches(yy), Inches(5.95), Inches(2.2), PANEL_BG, round_=True)
+    rect(s, Inches(x), Inches(yy), Inches(5.95), Inches(0.08), colr)
+    text(s, Inches(x + 0.25), Inches(yy + 0.18), Inches(5.5), Inches(0.4),
+         title, size=14.5, color=WHITE, bold=True)
+    text(s, Inches(x + 0.25), Inches(yy + 0.62), Inches(5.5), Inches(1.45),
+         desc, size=11.5, color=TEXT_MUT, line_spacing=1.05)
+
+footer(s, 4)
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 5 — 18 RULES
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+header(s, "Technical Depth", "18 Deterministic Rules — Every Transaction, Every Time",
+       "Verdict = max(triggered severities). No probability, no guesswork.", "05 • RULES")
+
+pic(s, f"{ASSETS}/accent.png", Inches(0.7), Inches(2.05), w=Inches(1.5), h=Inches(1.5))
+
+rules = [
+    ("WG-001", "Absent human"), ("WG-002", "Address reuse"), ("WG-003", "App tamper"),
+    ("WG-004", "Config tamper"), ("WG-005", "Debugger attach"), ("WG-006", "Dust output"),
+    ("WG-007", "Fee spike"), ("WG-008", "Foreign change"), ("WG-009", "Large outflow"),
+    ("WG-010", "Library injection"), ("WG-011", "Nonstandard script"), ("WG-012", "Opaque payload"),
+    ("WG-013", "Out-of-band signing"), ("WG-014", "Recipient mismatch"), ("WG-015", "Replaceable"),
+    ("WG-016", "Risky sighash"), ("WG-017", "Signing velocity"), ("WG-018", "Unknown counterparty"),
+]
+col_w = Inches(5.95)
+col_x = [Inches(0.7), Inches(6.7)]
+row_h = Inches(0.4)
+start_y = Inches(2.05)
+for i, (code, name) in enumerate(rules):
+    col = i // 18; row = i % 18
+    x = col_x[col]; y = start_y + row_h * row
+    sev = RED if i < 6 else (AMBER if i < 12 else GREEN)
+    rect(s, x, y, col_w, row_h - Inches(0.04), PANEL_BG, round_=True)
+    text(s, x + Inches(0.12), y + Inches(0.02), Inches(0.9), Inches(0.35),
+         code, size=10, color=sev, bold=True)
+    text(s, x + Inches(1.05), y + Inches(0.02), Inches(4.6), Inches(0.35),
+         name, size=10.5, color=WHITE, bold=True)
+
+text(s, Inches(0.7), Inches(6.6), Inches(12), Inches(0.35),
+     "CRITICAL (red)  •  HIGH (amber)  •  MEDIUM/LOW (green)    |    Verdict = max severity of all triggered rules",
+     size=10, color=TEXT_MUT)
+
+footer(s, 5)
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 6 — SYSTEM ARCHITECTURE
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+header(s, "System Architecture", "Local-First Flow — No Network, No API Keys",
+       "Clean architecture, separation of concerns, feasibility", "06 • ARCH")
+
+pic(s, f"{ASSETS}/success.png", Inches(0.7), Inches(2.05), w=Inches(1.2), h=Inches(1.2))
+
+steps = [
+    ("1", "USER INPUT", "Recipient, amount, fee", GREEN),
+    ("2", "WALLET BUILD", "PSBT at signing choke point (wallet/sign.py)", ACCENT),
+    ("3", "GUARD ENGINE", "18 rules evaluate the transaction", RED),
+    ("4", "VERDICT", "Max severity → ALLOW / BLOCK / LOCKDOWN", AMBER),
+    ("5", "RESULT", "Sign & broadcast, or freeze with panic lock", GREEN),
+]
+x = 0.7
+for num, label, desc, colr in steps:
+    rect(s, Inches(x), Inches(2.0), Inches(2.25), Inches(3.2), PANEL_BG, round_=True)
+    rect(s, Inches(x), Inches(2.0), Inches(2.25), Inches(0.55), colr, round_=True)
+    text(s, Inches(x), Inches(2.1), Inches(2.25), Inches(0.4),
+         num, size=22, color=WHITE, bold=True, align=PP_ALIGN.CENTER)
+    text(s, Inches(x), Inches(2.62), Inches(2.25), Inches(0.4),
+         label, size=12.5, color=WHITE, bold=True, align=PP_ALIGN.CENTER)
+    text(s, Inches(x + 0.12), Inches(3.05), Inches(2.0), Inches(2.0),
+         desc, size=10.5, color=TEXT_MUT, line_spacing=1.0)
+    x += 2.72
+
+rect(s, Inches(0.7), Inches(5.5), Inches(11.93), Inches(1.35), PANEL_BG, round_=True)
+pic(s, f"{ASSETS}/accent.png", Inches(1.0), Inches(5.65), w=Inches(1.0), h=Inches(1.0))
+text(s, Inches(2.3), Inches(5.68), Inches(10.0), Inches(0.4),
+     "MOCK CHAIN + FAUCET", size=12, color=ACCENT2, bold=True)
+text(s, Inches(2.3), Inches(6.05), Inches(10.0), Inches(0.7),
+     "Regtest/mock chain only — faucet gives 10 tBTC per call. Mainnet hard-refused: no real funds, zero risk.",
+     size=12, color=WHITE, line_spacing=1.05)
+
+footer(s, 6)
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 7 — LIVE SIMULATOR / DEMO
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+header(s, "Live Simulator", "8 Attack Scenarios — Tested Before Real Funds",
+       "Working demo, not just slides", "07 • DEMO")
+
+pic(s, f"{ASSETS}/alert.png", Inches(0.7), Inches(2.0), w=Inches(1.4), h=Inches(1.4))
+
+scenarios = [
+    ("clean", "Baseline — no attack, passes"),
+    ("new_recipient", "First-time recipient — unknown counterparty flagged"),
+    ("clipboard_swap", "Clipboard swapped — recipient mismatch caught"),
+    ("tamper_change", "Tampered transaction — out-of-band signing detected"),
+    ("debugger_attach", "Debugger attached — signing frozen"),
+    ("preload_inject", "Library injected — supply-chain attack stopped"),
+    ("rapid_sign", "Velocity abuse — too many signs, too fast"),
+    ("injection", "Code injection — opaque payload flagged"),
+]
+for i, (name, desc) in enumerate(scenarios):
+    cx = 0.7 + (i % 4) * 3.05
+    cy = 2.0 + (i // 4) * 1.32
+    rect(s, Inches(cx), Inches(cy), Inches(2.85), Inches(1.18), PANEL_BG, round_=True)
+    text(s, Inches(cx + 0.15), Inches(cy + 0.12), Inches(2.6), Inches(0.3),
+         name, size=12, color=ACCENT2, bold=True)
+    text(s, Inches(cx + 0.15), Inches(cy + 0.44), Inches(2.6), Inches(0.66),
+         desc, size=10, color=TEXT_MUT, line_spacing=1.0)
+
+footer(s, 7)
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 8 — LIQUID GLASS UI
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+header(s, "User Interface", "Liquid Glass Design — Safari 26 Compatible",
+       "Glassmorphism, backdrop blur, hover morphing, sticky headers — live at /, /sim, /wallet", "08 • UI")
+
+pic(s, f"{ASSETS}/logo.png", Inches(0.7), Inches(2.1), w=Inches(1.4), h=Inches(1.4))
+
+ui_panels = [
+    ("DASHBOARD", "/", "Live stats, host checks, audit chain, alerts, activity feed — real-time polling.", GREEN),
+    ("SIMULATOR", "/sim", "Run tests, scenarios, demo. Live log, progress bar, wallet panel, faucet buttons.", ACCENT),
+    ("WALLET", "/wallet", "Balance, addresses, send form, paste capture, findings, clearance, lockdown banner.", RED),
+]
+x = 2.5
+for title, url, desc, colr in ui_panels:
+    rect(s, Inches(x), Inches(2.1), Inches(3.95), Inches(3.5), PANEL_BG, round_=True)
+    rect(s, Inches(x), Inches(2.1), Inches(3.95), Inches(0.08), colr)
+    text(s, Inches(x + 0.25), Inches(2.35), Inches(3.5), Inches(0.45),
+         title, size=15, color=WHITE, bold=True)
+    text(s, Inches(x + 0.25), Inches(2.85), Inches(3.5), Inches(0.3),
+         url, size=11.5, color=ACCENT2, bold=True)
+    text(s, Inches(x + 0.25), Inches(3.2), Inches(3.5), Inches(2.3),
+         desc, size=11, color=TEXT_MUT, line_spacing=1.05)
+    x += 4.13
+
+rect(s, Inches(0.7), Inches(5.85), Inches(11.93), Inches(0.95), PANEL_BG, round_=True)
+pic(s, f"{ASSETS}/success.png", Inches(1.0), Inches(6.0), w=Inches(0.7), h=Inches(0.7))
+text(s, Inches(2.0), Inches(6.05), Inches(10.5), Inches(0.3),
+     "GLASS FEATURES", size=11, color=ACCENT2, bold=True)
+text(s, Inches(2.0), Inches(6.35), Inches(10.5), Inches(0.4),
+     "Backdrop blur  •  Translucent panels  •  Hover lift + glow  •  Active scale-down  •  Sticky header  •  Dynamic viewport (100dvh)",
+     size=11, color=WHITE)
+
+footer(s, 8)
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 9 — TECHNICAL STACK
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+header(s, "Technical Stack", "Python Stdlib-First — Zero Dependencies for Demo",
+       "No API keys, no npm install, no blockchain sync. Python 3.11+ out of the box.", "09 • STACK")
+
+pic(s, f"{ASSETS}/accent.png", Inches(0.7), Inches(2.05), w=Inches(1.2), h=Inches(1.2))
+
+layers = [
+    ("LAYER 1", "CLI", "walletguard.py — scan, verify-audit, sim, demo, db reset, manifest", GREEN),
+    ("LAYER 2", "HTTP API", "app/main.py — REST: /api/test/all, /api/sim/run, /api/wallet/…", ACCENT),
+    ("LAYER 3", "CORE ENGINE", "18 rules + engine + state + hash-chained audit + PSBT + decoders", RED),
+    ("LAYER 4", "WALLET", "wallet/sign.py — sole signing choke point; lockdown enforced here", AMBER),
+    ("LAYER 5", "WEB UI", "HTML/CSS/JS — liquid glass, live polling, 3 pages", ACCENT2),
+]
+y = 2.05
+for layer, name, desc, colr in layers:
+    rect(s, Inches(0.7), Inches(y), Inches(11.93), Inches(0.82), PANEL_BG, round_=True)
+    rect(s, Inches(0.7), Inches(y), Inches(0.08), Inches(0.82), colr)
+    text(s, Inches(1.0), Inches(y + 0.1), Inches(1.5), Inches(0.3),
+         layer, size=10.5, color=colr, bold=True)
+    text(s, Inches(2.4), Inches(y + 0.1), Inches(2.1), Inches(0.3),
+         name, size=12.5, color=WHITE, bold=True)
+    text(s, Inches(4.7), Inches(y + 0.12), Inches(7.8), Inches(0.55),
+         desc, size=11, color=TEXT_MUT)
+    y += 0.96
+
+footer(s, 9)
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 10 — VALIDATION
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+header(s, "Validation", "Fully Tested — 34/34 Passing, 8 Scenarios, Audit OK",
+       "Measurable results, working demo", "10 • VALIDATION")
+
+pic(s, f"{ASSETS}/success.png", Inches(0.7), Inches(2.1), w=Inches(1.4), h=Inches(1.4))
+
+stats = [
+    ("34 / 34", "Unit tests passing", GREEN),
+    ("8 / 8", "Attack scenarios working", ACCENT),
+    ("True", "Hash-chained audit intact", RED),
+    ("24h", "Panic lock enforced", AMBER),
+    ("0", "API keys required", GREEN),
+]
+x = 0.7
+for val, label, colr in stats:
+    rect(s, Inches(x), Inches(2.1), Inches(2.25), Inches(1.5), PANEL_BG, round_=True)
+    text(s, Inches(x), Inches(2.28), Inches(2.25), Inches(0.6),
+         val, size=26, color=WHITE, bold=True, align=PP_ALIGN.CENTER)
+    text(s, Inches(x), Inches(2.98), Inches(2.25), Inches(0.5),
+         label, size=10.5, color=TEXT_MUT, align=PP_ALIGN.CENTER, line_spacing=1.0)
+    x += 2.45
+
+rect(s, Inches(0.7), Inches(4.0), Inches(11.93), Inches(2.7), PANEL_BG, round_=True)
+text(s, Inches(1.0), Inches(4.2), Inches(11.3), Inches(0.4),
+     "LIVE DEMO FLOW (9 STEPS)", size=12, color=ACCENT2, bold=True)
+text(s, Inches(1.0), Inches(4.65), Inches(11.3), Inches(1.9),
+     "Reset DB → Start server → Run simulator → Trigger attack scenario → Watch guard block it → View audit chain → Check wallet lockdown → Request clearance → Verify recover",
+     size=12.5, color=WHITE, line_spacing=1.2)
+
+footer(s, 10)
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 11 — IMPACT
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+header(s, "Impact", "Why This Matters — Social Relevance",
+       "Bitcoin security for everyday users; prevents irreversible loss", "11 • IMPACT")
+
+pic(s, f"{ASSETS}/alert.png", Inches(0.7), Inches(2.05), w=Inches(1.4), h=Inches(1.4))
+
+reasons = [
+    ("SOLVES A REAL PROBLEM", "Irreversible Bitcoin losses cost users billions. A pre-sign guard is the missing safety layer.", RED),
+    ("DETERMINISTIC, NOT ML", "No black-box probability. 18 explainable rules with max-severity verdict — auditable by regulators.", GREEN),
+    ("WORKING PROTOTYPE", "34/34 tests pass, 8 attack scenarios simulated, live server running. Not vaporware.", ACCENT),
+    ("ZERO-DEPENDENCY DEMO", "Python stdlib only — clone, run, demo. No API keys, no network, no blockchain sync.", AMBER),
+]
+y = 2.05
+for title, desc, colr in reasons:
+    rect(s, Inches(0.7), Inches(y), Inches(11.93), Inches(1.0), PANEL_BG, round_=True)
+    rect(s, Inches(0.7), Inches(y), Inches(0.08), Inches(1.0), colr)
+    text(s, Inches(1.0), Inches(y + 0.1), Inches(3.6), Inches(0.4),
+         title, size=13.5, color=WHITE, bold=True)
+    text(s, Inches(4.8), Inches(y + 0.12), Inches(7.7), Inches(0.8),
+         desc, size=11.5, color=TEXT_MUT, line_spacing=1.02)
+    y += 1.16
+
+footer(s, 11)
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 12 — ROADMAP
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+header(s, "Roadmap", "From Hackathon Demo to Production",
+       "Short-term hardening → Signet & hardware wallets → Mainnet-ready", "12 • FUTURE")
+
+pic(s, f"{ASSETS}/warning.png", Inches(0.7), Inches(2.1), w=Inches(1.4), h=Inches(1.4))
+
+miles = [
+    ("NOW (HACKATHON)", "Working demo, 34/34 tests, liquid-glass UI, live server", GREEN),
+    ("NEXT", "Signet integration, hardware wallet (Trezor/Ledger), multi-sig support", ACCENT),
+    ("LATER", "Mainnet-ready opt-in guard, mobile app, cloud audit export", RED),
+    ("VISION", "The default pre-sign safety layer for every Bitcoin wallet", ACCENT2),
+]
+y = 2.1
+for title, desc, colr in miles:
+    rect(s, Inches(0.7), Inches(y), Inches(11.93), Inches(1.0), PANEL_BG, round_=True)
+    rect(s, Inches(0.7), Inches(y), Inches(0.08), Inches(1.0), colr)
+    text(s, Inches(1.0), Inches(y + 0.1), Inches(2.2), Inches(0.4),
+         title, size=13, color=colr, bold=True)
+    text(s, Inches(3.2), Inches(y + 0.12), Inches(9.3), Inches(0.8),
+         desc, size=12, color=TEXT_MUT, line_spacing=1.02)
+    y += 1.16
+
+footer(s, 12)
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 13 — TEAM
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+header(s, "Team", "The Builders Behind WalletGuard",
+       "Anna University affiliated college", "13 • TEAM")
+
+pic(s, f"{ASSETS}/logo.png", Inches(0.7), Inches(2.1), w=Inches(1.4), h=Inches(1.4))
+
+members = [
+    ("Team Lead", "Full-stack, architecture, presentation", ACCENT),
+    ("Backend Lead", "Python engine, rules, audit, state", GREEN),
+    ("Security Lead", "PSBT, signing choke point, threat model", RED),
+    ("Frontend Lead", "Liquid glass UI, live simulator, web pages", ACCENT2),
+]
+pos = [(2.5, 2.1), (6.7, 2.1), (2.5, 3.7), (6.7, 3.7)]
+for (role, desc, colr), (x, yy) in zip(members, pos):
+    rect(s, Inches(x), Inches(yy), Inches(5.95), Inches(1.4), PANEL_BG, round_=True)
+    rect(s, Inches(x), Inches(yy), Inches(0.08), Inches(1.4), colr)
+    text(s, Inches(x + 0.25), Inches(yy + 0.15), Inches(5.5), Inches(0.35),
+         role, size=13.5, color=WHITE, bold=True)
+    text(s, Inches(x + 0.25), Inches(yy + 0.55), Inches(5.5), Inches(0.7),
+         [("Name:  ", {"bold": True, "color": colr}),
+          ("Member Name", {"color": WHITE})], size=11.5)
+    text(s, Inches(x + 0.25), Inches(yy + 0.82), Inches(5.5), Inches(0.5),
+         desc, size=10.5, color=TEXT_MUT)
+
+footer(s, 13)
+
+# ════════════════════════════════════════════════════════════════════════════
+# SLIDE 14 — THANK YOU / CTA
+# ════════════════════════════════════════════════════════════════════════════
+s = add_slide()
+rect(s, 0, 0, SW, SH, DARK_BG)
+pic(s, f"{ASSETS}/bg.png", 0, 0, w=SW, h=SH)
+rect(s, Inches(2.3), Inches(2.4), Inches(8.73), Inches(2.8), PANEL_BG, round_=True)
+rect(s, Inches(2.3), Inches(2.4), Inches(8.73), Inches(0.1), ACCENT)
+
+pic(s, f"{ASSETS}/logo.png", Inches(2.6), Inches(2.7), w=Inches(1.2), h=Inches(1.2))
+
+text(s, Inches(4.1), Inches(2.95), Inches(6.5), Inches(0.7),
+     "WALLETCARD", size=40, color=WHITE, bold=True)
+text(s, Inches(4.1), Inches(3.65), Inches(6.5), Inches(0.45),
+     "The Local-First Bitcoin Transaction Guard", size=16, color=ACCENT2, bold=True)
+text(s, Inches(4.1), Inches(4.2), Inches(6.5), Inches(0.9),
+     [("18 deterministic rules  •  24-hour panic lock  •  Live attack simulator  •  Hash-chained audit  •  Zero API keys",
+       {"size": 13, "color": WHITE})], line_spacing=1.2)
+text(s, Inches(4.1), Inches(5.1), Inches(6.5), Inches(0.5),
+     "Live at http://127.0.0.1:8091   |   Dashboard • Simulator • Wallet", size=12.5, color=TEXT_MUT)
+text(s, Inches(4.1), Inches(5.65), Inches(6.5), Inches(0.5),
+     "Thank you — let's build the default safety layer for Bitcoin, together.", size=13, color=WHITE, bold=True)
+
+footer(s, 14)
+
+# ── Save to temp ───────────────────────────────────────────────────────────
+tmp = "/tmp/opencode/walletguard_raw.pptx"
+prs.save(tmp)
+print(f"Saved raw: {tmp}, slides: {len(prs.slides._sldIdLst)}")
+
+# ── Post-process: add morph transitions and clean zip ──────────────────────
+out = "/home/living_paradox/walletguard/WalletGuard_Anna_University_Hackathon.pptx"
+
+with zipfile.ZipFile(tmp, 'r') as zin:
+    all_names = zin.namelist()
+    # Filter out problematic entries
+    skip = {'docProps/thumbnail.jpeg', 'ppt/printerSettings/printerSettings1.bin'}
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            if item.filename in skip:
+                continue
+            data = zin.read(item.filename)
+            # Add morph transition to each slide XML
+            if item.filename.startswith('ppt/slides/slide') and item.filename.endswith('.xml'):
+                xml = data.decode('utf-8')
+                # Insert transition before </p:cSld>
+                # Morph transition XML
+                transition = '<p:transition spd="med"><p:morgh/></p:transition>'
+                if '</p:cSld>' in xml:
+                    xml = xml.replace('</p:cSld>', '</p:cSld>' + transition)
+                elif '</p:cSld' in xml:
+                    # Self-closing case
+                    pass
+                data = xml.encode('utf-8')
+            zout.writestr(item, data)
+
+print(f"Saved clean: {out}")
+
+# Verify
+with zipfile.ZipFile(out, 'r') as z:
+    names = z.namelist()
+    print('Total files:', len(names))
+    print('Has thumbnail:', 'docProps/thumbnail.jpeg' in names)
+    print('Has printerSettings:', 'ppt/printerSettings/printerSettings1.bin' in names)
+    
+    # Check slide XMLs have transitions
+    for i in range(1, 15):
+        name = f'ppt/slides/slide{i}.xml'
+        if name in names:
+            xml = z.read(name).decode('utf-8')
+            has_trans = 'morph' in xml.lower() or 'transition' in xml.lower()
+            print(f'  Slide {i}: transition={"YES" if has_trans else "NO"}')
+
+print("\nDone!")

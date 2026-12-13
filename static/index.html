@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WalletGuard — Dashboard</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>WalletGuard</h1>
+  <span class="live-badge"><span class="live-indicator"></span> LIVE</span>
+  <span id="state-banner" class="state state-NORMAL">NORMAL</span>
+  <span id="countdown"></span>
+  <span id="unread-badge" class="badge">0</span>
+</header>
+<div class="dashboard-container">
+  <div class="nav-links">
+    <a href="/" class="active">Dashboard</a>
+    <a href="/sim">Live Simulator</a>
+    <a href="/wallet">Wallet</a>
+  </div>
+
+  <div id="state-banner-large" class="state-banner-large state-NORMAL glass-panel" style="text-align:center;font-size:22px;font-weight:700;margin-bottom:16px;">NORMAL</div>
+  <div id="countdown-large" class="countdown-large"></div>
+
+  <div class="stat-row">
+    <div class="stat-box glass-panel" style="padding:12px;"><div class="stat-val" id="stat-balance" style="color:#4ade80;">0.00 BTC</div><div class="stat-lbl">Balance</div></div>
+    <div class="stat-box glass-panel" style="padding:12px;"><div class="stat-val" id="stat-txcount">0</div><div class="stat-lbl">Transactions</div></div>
+    <div class="stat-box glass-panel" style="padding:12px;"><div class="stat-val" id="stat-alerts" style="color:#f87171;">0</div><div class="stat-lbl">Unread Alerts</div></div>
+    <div class="stat-box glass-panel" style="padding:12px;"><div class="stat-val" id="stat-audit" style="color:#4ade80;">OK</div><div class="stat-lbl">Audit Chain</div></div>
+  </div>
+
+  <div class="dashboard-grid">
+    <div>
+      <div class="glass-panel">
+        <h3>Alerts</h3>
+        <div id="alert-feed">No alerts</div>
+      </div>
+
+      <div class="glass-panel" style="margin-top:16px;">
+        <h3>Recent Activity</h3>
+        <div class="activity-feed" id="activity-feed">No activity yet</div>
+      </div>
+
+      <div class="glass-panel" style="margin-top:16px;">
+        <h3>Host Integrity</h3>
+        <div class="host-grid" id="host-checks">Loading...</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="glass-panel">
+        <h3>Transactions</h3>
+        <table class="tx-table">
+          <thead><tr><th>ID</th><th>Severity</th><th>Verdict</th><th>Amount</th><th>Created</th></tr></thead>
+          <tbody id="tx-table-body"></tbody>
+        </table>
+      </div>
+
+      <div class="glass-panel" style="margin-top:16px;">
+        <h3>Audit Chain</h3>
+        <div id="audit-rows"></div>
+        <div style="margin-top:12px;display:flex;gap:8px;">
+          <button id="verify-chain" class="glass-btn glass-btn-primary" style="font-size:12px;padding:6px 12px;">Verify Chain</button>
+          <span id="verify-result" style="align-self:center;font-size:13px;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="/static/dashboard.js"></script>
+</body>
+</html>

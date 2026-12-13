@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WalletGuard — Wallet</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>WalletGuard — Wallet</h1>
+  <span id="state-banner" class="state state-NORMAL">NORMAL</span>
+  <span id="countdown"></span>
+  <span id="unread-badge" class="badge">0</span>
+</header>
+<div class="dashboard-container">
+  <div class="nav-links">
+    <a href="/">Dashboard</a>
+    <a href="/sim">Live Simulator</a>
+    <a href="/wallet" class="active">Wallet</a>
+  </div>
+
+  <div class="lockdown-banner" id="lockdown-banner">
+    🔒 SIGNING FROZEN — 24 hour panic lock active. <span id="lockdown-countdown"></span>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+    <div>
+      <div class="glass-panel">
+        <h3>Balance</h3>
+        <div style="font-size:36px;font-weight:bold;color:#4ade80;text-align:center;margin:8px 0;" id="balance">0.00000000 BTC</div>
+        <div style="font-size:13px;color:#94a3b8;text-align:center;" id="balance-sats">0 satoshis</div>
+        <div style="font-size:12px;color:#64748b;text-align:center;margin-top:4px;" id="wallet-fp">No wallet</div>
+      </div>
+
+      <div class="glass-panel" style="margin-top:16px;">
+        <h3>Addresses</h3>
+        <div class="addr-list" id="addresses" style="max-height:200px;overflow-y:auto;">No addresses</div>
+        <button id="btn-new-addr" class="glass-btn glass-btn-primary" style="margin-top:8px;font-size:12px;padding:6px 12px;">New Address</button>
+      </div>
+
+      <div class="glass-panel" style="margin-top:16px;">
+        <h3>Receive</h3>
+        <div id="receive" style="font-family:monospace;font-size:13px;word-break:break-all;color:#e2e8f0;padding:8px;background:rgba(0,0,0,0.3);border-radius:8px;">Create a wallet first</div>
+        <button id="btn-copy-addr" class="glass-btn" style="margin-top:8px;font-size:12px;padding:6px 12px;background:rgba(107,114,128,0.3);color:#d1d5db;">Copy Address</button>
+      </div>
+
+      <div class="glass-panel" style="margin-top:16px;">
+        <h3>Transaction History</h3>
+        <div id="tx-history" style="max-height:250px;overflow-y:auto;">No transactions yet</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="glass-panel">
+        <h3>Send Bitcoin</h3>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <input id="recipient" class="glass-input" placeholder="Recipient address (paste or type)" />
+          <button class="glass-btn" style="font-size:13px;" onclick="pasteCapture()">📋 Paste from Clipboard</button>
+          <input id="amount" class="glass-input" placeholder="Amount (satoshis)" type="number" />
+          <input id="fee" class="glass-input" placeholder="Fee (satoshis)" type="number" />
+          <button id="btn-preview" class="glass-btn glass-btn-primary">Preview Transaction</button>
+        </div>
+
+        <div id="preview" class="glass-panel" style="display:none;margin-top:12px;padding:12px;"></div>
+
+        <div id="findings" style="margin-top:12px;"></div>
+
+        <div id="ack-area"></div>
+
+        <div id="disabled-reason" style="display:none;color:#f87171;font-size:13px;font-weight:bold;padding:8px;background:rgba(220,38,38,0.1);border-radius:8px;margin:8px 0;border:1px solid rgba(220,38,38,0.3);"></div>
+
+        <div style="margin-top:12px;display:flex;gap:8px;">
+          <button id="btn-confirm" class="glass-btn glass-btn-danger" disabled>Confirm & Sign</button>
+          <button id="btn-clear" class="glass-btn" style="background:rgba(107,114,128,0.3);color:#d1d5db;">Clear</button>
+        </div>
+      </div>
+
+      <div class="commentary-panel" id="commentary-panel" style="display:none;">
+        <h4>💬 Commentary — Not a Decision</h4>
+        <div id="commentary-text" style="color:#e2e8f0;font-size:13px;line-height:1.5;"></div>
+        <div style="color:#94a3b8;font-size:11px;font-style:italic;margin-top:8px;">This is an explanation only. The verdict is determined by deterministic rules, not by this commentary.</div>
+      </div>
+
+      <div class="glass-panel" id="clearance-form" style="display:none;margin-top:16px;border-color:rgba(220,38,38,0.4);">
+        <h3 style="color:#f87171;">Early Clearance (15min cool-down required)</h3>
+        <input id="clearance-code" class="glass-input" placeholder="Recovery code" type="password" style="margin:4px 0;" />
+        <input id="clearance-reason" class="glass-input" placeholder="Reason for early clearance" style="margin:4px 0;" />
+        <button onclick="requestClearance()" class="glass-btn glass-btn-danger" style="margin-top:8px;">Request Clearance</button>
+        <div id="clearance-result" style="margin-top:8px;font-size:13px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="/static/wallet.js"></script>
+</body>
+</html>

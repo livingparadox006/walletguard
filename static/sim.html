@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WalletGuard — Live Simulator</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>WalletGuard — Live Simulator</h1>
+  <span class="live-badge"><span class="live-indicator"></span> LIVE</span>
+  <span id="state-banner" class="state state-NORMAL">NORMAL</span>
+  <span id="countdown"></span>
+  <span id="unread-badge" class="badge">0</span>
+</header>
+<div class="dashboard-container">
+  <div class="nav-links">
+    <a href="/">Dashboard</a>
+    <a href="/sim" class="active">Live Simulator</a>
+    <a href="/wallet">Wallet</a>
+  </div>
+
+  <div class="glass-panel" style="margin-bottom:20px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <h2 style="margin:0;font-size:18px;">Real-Time Test & Simulation Runner</h2>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btn-run-tests" class="glass-btn glass-btn-primary">Run All Tests</button>
+        <button id="btn-run-scenarios" class="glass-btn glass-btn-danger">Run All Scenarios</button>
+        <button id="btn-run-all" class="glass-btn glass-btn-success">Run Everything</button>
+        <button id="btn-run-demo" class="glass-btn glass-btn-warning">Run Demo</button>
+        <button id="btn-live-loop" class="glass-btn glass-btn-purple">Start Live Loop</button>
+        <button id="btn-reset" class="glass-btn" style="background:rgba(107,114,128,0.3);color:#d1d5db;">Reset DB</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:16px;margin-bottom:16px;flex-wrap:wrap;">
+    <div class="glass-panel" style="flex:1;min-width:80px;padding:12px;text-align:center;"><div style="font-size:24px;font-weight:bold;" id="stat-tests">0</div><div style="font-size:10px;color:#94a3b8;text-transform:uppercase;">Tests</div></div>
+    <div class="glass-panel" style="flex:1;min-width:80px;padding:12px;text-align:center;"><div style="font-size:24px;font-weight:bold;color:#4ade80;" id="stat-passed">0</div><div style="font-size:10px;color:#94a3b8;text-transform:uppercase;">Passed</div></div>
+    <div class="glass-panel" style="flex:1;min-width:80px;padding:12px;text-align:center;"><div style="font-size:24px;font-weight:bold;color:#f87171;" id="stat-failed">0</div><div style="font-size:10px;color:#94a3b8;text-transform:uppercase;">Failed</div></div>
+    <div class="glass-panel" style="flex:1;min-width:80px;padding:12px;text-align:center;"><div style="font-size:24px;font-weight:bold;color:#fbbf24;" id="stat-errors">0</div><div style="font-size:10px;color:#94a3b8;text-transform:uppercase;">Errors</div></div>
+    <div class="glass-panel" style="flex:1;min-width:80px;padding:12px;text-align:center;"><div style="font-size:24px;font-weight:bold;" id="stat-scenarios">0</div><div style="font-size:10px;color:#94a3b8;text-transform:uppercase;">Scenarios</div></div>
+    <div class="glass-panel" style="flex:1;min-width:80px;padding:12px;text-align:center;"><div style="font-size:24px;font-weight:bold;" id="stat-time">0s</div><div style="font-size:10px;color:#94a3b8;text-transform:uppercase;">Time</div></div>
+  </div>
+
+  <div class="progress-bar"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+    <div>
+      <div class="glass-panel">
+        <h3>Live Wallet (Regtest)</h3>
+        <div id="wallet-info">Loading...</div>
+        <div style="margin-top:8px;display:flex;gap:8px;">
+          <button id="btn-create-wallet" class="glass-btn glass-btn-primary" style="font-size:12px;padding:6px 12px;">Create Wallet</button>
+          <button id="btn-faucet" class="glass-btn glass-btn-success" style="font-size:12px;padding:6px 12px;">Faucet +10 tBTC</button>
+          <button id="btn-refresh-wallet" class="glass-btn" style="font-size:12px;padding:6px 12px;background:rgba(107,114,128,0.3);color:#d1d5db;">Refresh</button>
+        </div>
+      </div>
+      <div class="glass-panel" style="margin-top:16px;">
+        <h3>Unit Tests (34)</h3>
+        <div class="test-list" id="test-list" style="max-height:400px;overflow-y:auto;">Click "Run All Tests" to start...</div>
+      </div>
+      <div class="glass-panel" style="margin-top:16px;">
+        <h3>Host Integrity Checks</h3>
+        <div id="host-checks">Loading...</div>
+      </div>
+      <div class="glass-panel" style="margin-top:16px;">
+        <h3>Audit Chain</h3>
+        <div id="audit-status" class="audit-status">-</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="glass-panel">
+        <h3>Attack Scenarios (8)</h3>
+        <div id="scenario-list">Click "Run All Scenarios" to start...</div>
+      </div>
+      <div class="glass-panel" style="margin-top:16px;">
+        <h3>Live Transactions</h3>
+        <div id="tx-list" style="max-height:200px;overflow-y:auto;font-size:12px;">No transactions yet.</div>
+      </div>
+      <div class="glass-panel" style="margin-top:16px;">
+        <h3>Live Event Log</h3>
+        <div class="live-log" id="live-log"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="/static/sim.js"></script>
+</body>
+</html>

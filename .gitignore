@@ -1,0 +1,25 @@
+# WalletGuard local runtime artifacts
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/outbox/
+data/desktop.log
+data/server.log
+data/server.token
+data/keys/
+__pycache__/
+*.pyc
+models/
+vendor/
+.env
+*.key
+
+# large presentation binaries (kept local)
+templates/
+presentations/
+*.mp4
+WhatsApp Image*.jpeg
+~$*
+*.pptx
+*:Zone.Identifier
+WALLETGUARD_FULL_CODE.txt

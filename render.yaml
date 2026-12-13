@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: walletguard
+    runtime: python
+    plan: free
+    buildCommand: "echo 'stdlib only: no build step'"
+    startCommand: "python3 app/main.py"
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: WALLETGUARD_HOST
+        value: "0.0.0.0"
+      - key: WALLETGUARD_NETWORK
+        value: "regtest"
+      # Must equal the final service hostname (e.g. walletguard.onrender.com).
+      # Update it if Render assigns a different subdomain.
+      - key: WALLETGUARD_ALLOWED_HOSTS
+        value: "walletguard.onrender.com"

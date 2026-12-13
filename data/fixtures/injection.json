@@ -1,0 +1,36 @@
+{
+  "tx": {
+    "version": 2,
+    "locktime": 0,
+    "is_segwit": true,
+    "inputs": [{"txid": "dddd", "vout": 0, "script_sig": "", "sequence": 4294967294, "witness": []}],
+    "outputs": [
+      {"index": 0, "value": 100000, "script_pubkey": "00144444444444444444444444444444444444444444", "script_type": "p2wpkh", "address": "tb1qrecipient0000000000000000000000000000", "is_change": false}
+    ]
+  },
+  "context": {
+    "balance_sats": 1000000,
+    "allowlist": ["tb1qrecipient0000000000000000000000000000"],
+    "recent_tx_recipients": [],
+    "address_history": [],
+    "wallet_addresses": [],
+    "change_addresses": [],
+    "signing_nonce": null,
+    "nonce_valid": false,
+    "tab_visible": false,
+    "last_interaction_time": 0,
+    "host_checks": {
+      "debugger": {"tracer_pid": 1234},
+      "env_injection": {"env": {"LD_PRELOAD": "/tmp/evil.so"}},
+      "suspicious_maps": {"writable_so": ["/dev/shm/evil.so"]},
+      "app_tamper": {"tampered": true},
+      "config_tamper": {"tampered": true}
+    },
+    "fee_median_sat_vb": 10,
+    "fee_history": [8,9,10,11],
+    "feerate_sat_vb": 10,
+    "fee_sats": 1000,
+    "now": 10000000000,
+    "signing_attempts": [9999999990, 9999999991, 9999999992, 9999999993, 9999999994, 9999999995]
+  }
+}
